@@ -555,10 +555,10 @@ set_max_delay 2.5 -datapath_only -from [get_ports {eth_rxd[1] eth_rxd[0]}]
 set_property -dict {PACKAGE_PIN L13 IOSTANDARD LVCMOS33} [get_ports UART_TXD]
 set_property -dict {PACKAGE_PIN L14 IOSTANDARD LVCMOS33} [get_ports RsRx]
 
-#set_property -dict {PACKAGE_PIN J16 IOSTANDARD LVCMOS33} [get_ports pmod1_en]
-#set_property -dict {PACKAGE_PIN K16 IOSTANDARD LVCMOS33} [get_ports pmod1_flag]
-#set_property -dict {PACKAGE_PIN M13 IOSTANDARD LVCMOS33} [get_ports pmod2_en]
-#set_property -dict {PACKAGE_PIN K17 IOSTANDARD LVCMOS33} [get_ports pmod2_flag]
+set_property -dict {PACKAGE_PIN J16 IOSTANDARD LVCMOS33} [get_ports pmod1_en]
+set_property -dict {PACKAGE_PIN K16 IOSTANDARD LVCMOS33} [get_ports pmod1_flag]
+set_property -dict {PACKAGE_PIN M13 IOSTANDARD LVCMOS33} [get_ports pmod2_en]
+set_property -dict {PACKAGE_PIN K17 IOSTANDARD LVCMOS33} [get_ports pmod2_flag]
 
 
 ##Micro SD Connector (x2 on r2 PCB)

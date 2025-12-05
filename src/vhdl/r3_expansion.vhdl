@@ -32,6 +32,11 @@ entity r3_expansion is
          -- C1565 port XXX
 
          -- USER port XXX
+         fastio_addr : in unsigned(19 downto 0);
+         fastio_write : in std_logic;
+         fastio_read : in std_logic;
+         fastio_wdata : in unsigned(7 downto 0);
+         fastio_rdata : out unsigned(7 downto 0);
 
          -- TAPE port XXX
 
@@ -64,6 +69,19 @@ architecture gothic of r3_expansion is
 
   signal sub_clock : integer range 0 to 7 := 0;
 
+  -- expansion board --
+  -- signal wifi_en : std_logic = '0';
+    -- PMOD1 pin1 B35_L5_N => p1lo[0]
+    -- PMOD1 pin3 B35_L3_N => p1lo[1]
+    -- PMOD1 pin5 B35_L2_N => p1lo[2]
+    -- PMOD1 pin7 B35_L1_N => p1lo[3]
+  signal eb0bus_wdata  : unsigned(31 downto 0); -- EXP_WDATA to expansion board
+  signal eb0bus_rdata  : unsigned(31 downto 0); -- EXP_RDATA from expansion board
+  signal eb0bus_clockdivider : integer := 100; -- bus divider - just for my fun and learing
+  signal eb0bus_blinkU6_QA : integer := 5000 ; -- bus divider - just for my fun and learing
+  signal eb0bus_blinkCount : integer := 0 ; -- count bits up
+
+
   subtype unsigned2_0_t is unsigned(2 downto 0);
   subtype unsigned7_0_t is unsigned(7 downto 0);
   
@@ -84,7 +102,9 @@ architecture gothic of r3_expansion is
   
 begin
 
-  process (clock270,clock81,clock27) is
+  process (clock270,clock81,clock27,cpuclock,fastio_addr,fastio_wdata,fastio_read,fastio_write) is
+  variable stateMachine : integer := 0;
+  variable eb0bus_index  : integer := 32; -- current index of RDATA / WDATA
   begin
     if rising_edge(clock27) then
       -- Toggle bottom bit of DAC really fast to simulate higher
@@ -116,6 +136,106 @@ begin
       end if;
       
     end if;
+
+
+    -- Register reading is asynchronous to avoid wait states
+    if fastio_read='1' then
+      if true then
+      --if buffereduart_cs='1' then
+        case fastio_addr(3 downto 0) is
+          -- Use this notation to create entries for auto-populating iomap.txt
+          -- @IO:GS $D0E7.0 "Accessory enable signal" - power on WiFi module
+          when x"D0E7" =>
+            -- @IO:GS $D0E7.0 "Accessory enable signal" - power on WiFi module
+            fastio_rdata(0) <= eb0bus_wdata(17);
+          when others =>
+            fastio_rdata <= (others => 'Z');
+        end case;
+      else
+        fastio_rdata <= (others => 'Z');
+      end if;
+    else
+      fastio_rdata <= (others => 'Z');
+    end if;
+
+
+
+    if rising_edge(cpuclock) then
+      if fastio_write='1' then
+--      if fastio_write='1' and buffereduart_cs='1' then
+        case fastio_addr(3 downto 0) is
+          when x"D0E7" =>
+            report "Accessory enable: enabling WiFi";
+            eb0bus_wdata(17) <= fastio_wdata(0);
+          when others =>
+            null;
+        end case;
+      end if;
+
+      -- try to drive wifi_en --
+      -- signal eb0bus_exp_latch : std_logic = '0'; -- PMOD1 pin1 B35_L5_N => p1lo[0]
+      -- signal eb0bus_exp_clock : std_logic = '0'; -- PMOD1 pin3 B35_L3_N => p1lo[1]
+      -- signal eb0bus_exp_wdata : std_logic = '0'; -- PMOD1 pin5 B35_L2_N => p1lo[2]
+      -- signal eb0bus_exp_rdata : std_logic = '0'; -- PMOD1 pin7 B35_L1_N => p1lo[3]
+--      eb0bus_wdata(0) <= '1';
+      eb0bus_wdata(31) <= '1';
+      eb0bus_wdata(0) <= '1';
+      eb0bus_wdata(17) <= '1';
+      eb0bus_clockdivider <= eb0bus_clockdivider -1;
+      if eb0bus_clockdivider <= 0 then
+        eb0bus_clockdivider <= 10000;
+        case stateMachine is
+          when 0 =>
+            eb0bus_index := 32;
+            -- rising edge will write data! --
+            -- eb0bus_exp_clock <= '0';
+            p1lo(1) <= '0';
+            eb0bus_wdata(0) <= not eb0bus_wdata(0);
+            stateMachine := stateMachine +10;
+          when 10 => -- shift current value through --
+            -- on getting low prepare signals, so rising edge will have signals set --
+            eb0bus_index := eb0bus_index -1;
+            -- eb0bus_exp_wdata <= eb0bus_wdata(eb0bus_index);
+            p1lo(2) <= eb0bus_wdata(eb0bus_index);
+            --eb0bus_exp_rdata <= p1lo(3);
+            -- eb0bus_rdata(eb0bus_index) <= eb0bus_exp_rdata;
+            stateMachine := stateMachine +10;
+          when 20 => -- increase by clock high --
+            -- eb0bus_exp_clock <= '1';
+            p1lo(1) <= '1';
+            stateMachine := stateMachine +10;
+          when 30 => -- reset clock to low --
+            -- eb0bus_exp_clock <= '0';
+            p1lo(1) <= '0';
+            -- are we done yet? --
+            if eb0bus_index <= 0 then
+              stateMachine := stateMachine +10;
+            else -- no, we jump back into pushing / reading next value --
+              stateMachine := 10;
+            end if;
+          when 40 => -- we are done pushing data, so latch it --
+            --eb0bus_exp_latch <= '1';
+            p1lo(0) <= '1';
+            stateMachine := stateMachine +10;
+          when 50 => -- one more cycle, maybe for sure then? --
+            -- eb0bus_exp_latch <= '1';
+            p1lo(0) <= '1';
+            stateMachine := stateMachine +10;
+          when 60 => -- we are done, jump back to start --
+            -- eb0bus_exp_latch <= '0';
+            p1lo(0) <= '0';
+            stateMachine := 0;
+          when others =>
+            stateMachine := 0;
+        end case;
+      end if;
+      -- lets drive the eb0bus with new data...
+--      p1lo(0) <= eb0bus_exp_latch;
+--      p1lo(1) <= eb0bus_exp_clock;
+--      p1lo(2) <= eb0bus_exp_wdata;
+      -- eb0bus: that is it --
+    end if;
+
   end process;
   
 end gothic;

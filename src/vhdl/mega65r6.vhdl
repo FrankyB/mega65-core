@@ -234,6 +234,9 @@ entity container is
          p2lo : inout std_logic_vector(3 downto 0);
          p2hi : inout std_logic_vector(3 downto 0);
 
+         pmod1_en : out std_logic := '1';
+         pmod2_en : out std_logic := '1';
+
          ----------------------------------------------------------------------
          -- Floppy drive interface
          ----------------------------------------------------------------------
@@ -292,6 +295,7 @@ entity container is
          ----------------------------------------------------------------------
          UART_TXD : out std_logic;
          RsRx : in std_logic
+
 
          );
 end container;
@@ -561,6 +565,14 @@ architecture Behavioral of container is
 
   signal sdram_slow_clock : std_logic;
 
+
+--  signal fastio_addr : std_logic_vector(19 downto 0) := (others => '0');
+  signal fastio_read : std_logic;
+  signal fastio_write : std_logic;
+  signal fastio_wdata : unsigned(7 downto 0);
+  signal fastio_rdata : unsigned(7 downto 0);
+  signal fastio_addr  : unsigned(19 downto 0);
+
 begin
 
 --STARTUPE2:STARTUPBlock--7Series
@@ -733,7 +745,13 @@ begin
       luma => luma,
       chroma => chroma,
       composite => composite,
-      audio => luma
+      audio => luma,
+
+      fastio_addr => fastio_addr,
+      fastio_rdata => fastio_rdata,
+      fastio_wdata => fastio_wdata,
+      fastio_read => fastio_read,
+      fastio_write => fastio_write
 
       );
   end generate;
@@ -1485,7 +1503,7 @@ begin
         end if;
       end if;
     end if;
-    
+
     if mk1_connected='1' then
       -- Connect MK-I keyboard to keyboard decoder
       kb_io0 <= xil_io1;

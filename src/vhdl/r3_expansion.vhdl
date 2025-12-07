@@ -75,12 +75,6 @@ architecture gothic of r3_expansion is
     -- PMOD1 pin3 B35_L3_N => p1lo[1]
     -- PMOD1 pin5 B35_L2_N => p1lo[2]
     -- PMOD1 pin7 B35_L1_N => p1lo[3]
-  signal eb0bus_wdata  : unsigned(31 downto 0); -- EXP_WDATA to expansion board
-  signal eb0bus_rdata  : unsigned(31 downto 0); -- EXP_RDATA from expansion board
-  signal eb0bus_clockdivider : integer := 100; -- bus divider - just for my fun and learing
-  signal eb0bus_blinkU6_QA : integer := 5000 ; -- bus divider - just for my fun and learing
-  signal eb0bus_blinkCount : integer := 0 ; -- count bits up
-
 
   subtype unsigned2_0_t is unsigned(2 downto 0);
   subtype unsigned7_0_t is unsigned(7 downto 0);
@@ -105,6 +99,10 @@ begin
   process (clock270,clock81,clock27,cpuclock,fastio_addr,fastio_wdata,fastio_read,fastio_write) is
   variable stateMachine : integer := 0;
   variable eb0bus_index  : integer := 32; -- current index of RDATA / WDATA
+  variable eb0bus_wdata  : unsigned(31 downto 0); -- EXP_WDATA to expansion board
+  variable eb0bus_rdata  : unsigned(31 downto 0); -- EXP_RDATA from expansion board
+  variable eb0bus_clockdivider : integer := 100; -- bus divider - just for my fun and learing
+  variable temp          : std_ulogic;
   begin
     if rising_edge(clock27) then
       -- Toggle bottom bit of DAC really fast to simulate higher
@@ -141,16 +139,23 @@ begin
     -- Register reading is asynchronous to avoid wait states
     if fastio_read='1' then
       if true then
-      --if buffereduart_cs='1' then
-        case fastio_addr(3 downto 0) is
-          -- Use this notation to create entries for auto-populating iomap.txt
-          -- @IO:GS $D0E7.0 "Accessory enable signal" - power on WiFi module
-          when x"D0E7" =>
+        -- Use this notation to create entries for auto-populating iomap.txt
+        -- @IO:GS $D0E7 "Accessory enable signal" - power on WiFi module
+        -- @IO:GS $D0E7.0 "Accessory enable signal" - power on WiFi module
+        case fastio_addr(19 downto 0) is
+          when x"D00E7" | x"D10E7" | x"D20E7" | x"D30E7" =>
             -- @IO:GS $D0E7.0 "Accessory enable signal" - power on WiFi module
             fastio_rdata(0) <= eb0bus_wdata(17);
-          when others =>
-            fastio_rdata <= (others => 'Z');
+            fastio_rdata(1) <= '0';
+            fastio_rdata(2) <= '0';
+            fastio_rdata(3) <= '0';
+            fastio_rdata(4) <= '0';
+            fastio_rdata(5) <= '0';
+            fastio_rdata(6) <= '0';
+            fastio_rdata(7) <= '0';
+          when others => fastio_rdata <= (others => 'Z');
         end case;
+
       else
         fastio_rdata <= (others => 'Z');
       end if;
@@ -162,11 +167,11 @@ begin
 
     if rising_edge(cpuclock) then
       if fastio_write='1' then
---      if fastio_write='1' and buffereduart_cs='1' then
-        case fastio_addr(3 downto 0) is
-          when x"D0E7" =>
+        case fastio_addr(19 downto 0) is
+          when x"D00E7" | x"D10E7" | x"D20E7" | x"D30E7" =>
             report "Accessory enable: enabling WiFi";
-            eb0bus_wdata(17) <= fastio_wdata(0);
+            temp := fastio_wdata(0);
+            eb0bus_wdata(17) := temp;
           when others =>
             null;
         end case;
@@ -178,19 +183,18 @@ begin
       -- signal eb0bus_exp_wdata : std_logic = '0'; -- PMOD1 pin5 B35_L2_N => p1lo[2]
       -- signal eb0bus_exp_rdata : std_logic = '0'; -- PMOD1 pin7 B35_L1_N => p1lo[3]
 --      eb0bus_wdata(0) <= '1';
-      eb0bus_wdata(31) <= '1';
-      eb0bus_wdata(0) <= '1';
-      eb0bus_wdata(17) <= '1';
-      eb0bus_clockdivider <= eb0bus_clockdivider -1;
+--      eb0bus_wdata(31) := '1';
+--      eb0bus_wdata(0) <= '1';
+--      eb0bus_wdata(17) <= '1';
+      eb0bus_clockdivider := eb0bus_clockdivider -1;
       if eb0bus_clockdivider <= 0 then
-        eb0bus_clockdivider <= 10000;
+        eb0bus_clockdivider := 10000;
         case stateMachine is
           when 0 =>
             eb0bus_index := 32;
             -- rising edge will write data! --
             -- eb0bus_exp_clock <= '0';
             p1lo(1) <= '0';
-            eb0bus_wdata(0) <= not eb0bus_wdata(0);
             stateMachine := stateMachine +10;
           when 10 => -- shift current value through --
             -- on getting low prepare signals, so rising edge will have signals set --
@@ -213,9 +217,12 @@ begin
             else -- no, we jump back into pushing / reading next value --
               stateMachine := 10;
             end if;
-          when 40 => -- we are done pushing data, so latch it --
+
+
+            when 40 => -- we are done pushing data, so latch it --
             --eb0bus_exp_latch <= '1';
             p1lo(0) <= '1';
+            p1lo(2) <= '0'; -- just clean up --
             stateMachine := stateMachine +10;
           when 50 => -- one more cycle, maybe for sure then? --
             -- eb0bus_exp_latch <= '1';

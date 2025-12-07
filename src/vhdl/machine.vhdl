@@ -128,6 +128,12 @@ entity machine is
          slowram_cache_line_inc_toggle : out std_logic := '0';
          slowram_cache_line_dec_toggle : out std_logic := '0';
 
+         fastio_addr : inout std_logic_vector(19 downto 0) := (others => '0');
+         fastio_read : inout std_logic;
+         fastio_write : inout std_logic;
+         fastio_wdata : inout std_logic_vector(7 downto 0);
+         fastio_rdata : inout std_logic_vector(7 downto 0);
+
          sector_buffer_mapped : out std_logic;
 
          joy3 : in std_logic_vector(4 downto 0) := "11011";
@@ -585,12 +591,12 @@ architecture Behavioral of machine is
   signal hyper_trap_f011_write : std_logic := '0';
   signal hyper_trap_count : unsigned(7 downto 0) := x"00";
 
-  signal fastio_addr : std_logic_vector(19 downto 0) := (others => '0');
+--  signal fastio_addr : std_logic_vector(19 downto 0) := (others => '0');
   signal fastio_addr_fast : std_logic_vector(19 downto 0);
-  signal fastio_read : std_logic;
-  signal fastio_write : std_logic;
-  signal fastio_wdata : std_logic_vector(7 downto 0);
-  signal fastio_rdata : std_logic_vector(7 downto 0);
+--  signal fastio_read : std_logic;
+--  signal fastio_write : std_logic;
+--  signal fastio_wdata : std_logic_vector(7 downto 0);
+--  signal fastio_rdata : std_logic_vector(7 downto 0);
   signal hyppo_rdata : std_logic_vector(7 downto 0);
   signal hyppo_address : std_logic_vector(13 downto 0);
 

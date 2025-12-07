@@ -569,9 +569,9 @@ architecture Behavioral of container is
 --  signal fastio_addr : std_logic_vector(19 downto 0) := (others => '0');
   signal fastio_read : std_logic;
   signal fastio_write : std_logic;
-  signal fastio_wdata : unsigned(7 downto 0);
-  signal fastio_rdata : unsigned(7 downto 0);
-  signal fastio_addr  : unsigned(19 downto 0);
+  signal fastio_wdata : std_logic_vector(7 downto 0);
+  signal fastio_rdata : std_logic_vector(7 downto 0);
+  signal fastio_addr  : std_logic_vector(19 downto 0);
 
 begin
 
@@ -747,9 +747,9 @@ begin
       composite => composite,
       audio => luma,
 
-      fastio_addr => fastio_addr,
-      fastio_rdata => fastio_rdata,
-      fastio_wdata => fastio_wdata,
+      fastio_addr => unsigned(fastio_addr),
+      std_logic_vector(fastio_rdata) => fastio_rdata,
+      fastio_wdata => unsigned(fastio_wdata),
       fastio_read => fastio_read,
       fastio_write => fastio_write
 
@@ -1239,6 +1239,12 @@ begin
           slowram_cache_line_addr => expansionram_current_cache_line_address,
           slowram_cache_line_inc_toggle => expansionram_current_cache_line_next_toggle,
           slowram_cache_line_dec_toggle => expansionram_current_cache_line_prev_toggle,
+
+         fastio_addr => fastio_addr,
+         fastio_read => fastio_read,
+         fastio_write => fastio_write,
+         fastio_wdata => fastio_wdata,
+         fastio_rdata => fastio_rdata,
 
           cpu_exrom => cpu_exrom,
           cpu_game => cpu_game,
